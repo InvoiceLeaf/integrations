@@ -49,6 +49,18 @@ export const handleDocumentProcessed: IntegrationHandler<
     return { success: false, error: 'Slack webhook URL is not configured.' };
   }
 
+  // The backend deletes documents it rejects right after this event, so decide from the event snapshot
+  const eventErrorType = (input.document as { errorType?: number } | undefined)?.errorType;
+  if (eventErrorType) {
+    logger.info('Document was not processed into an invoice, skipping', { documentId, errorType: eventErrorType });
+    return {
+      success: true,
+      skipped: true,
+      reason: 'not_an_invoice',
+      documentId,
+    };
+  }
+
   // Fetch document details
   let document;
   try {

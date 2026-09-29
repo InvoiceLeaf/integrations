@@ -91,6 +91,19 @@ describe('handleDocumentProcessed', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('skips a rejected document from the event snapshot, since it is deleted before the fetch', async () => {
+    const ctx = context([]);
+
+    const result = await handleDocumentProcessed(
+      { documentId: 'deleted', document: { id: 'deleted', errorType: NOT_AN_INVOICE } } as never,
+      ctx
+    );
+
+    expect(result).toMatchObject({ success: true, skipped: true, reason: 'not_an_invoice' });
+    expect(ctx.data.getDocument).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('posts for a processed invoice', async () => {
     const invoice = doc({});
 
