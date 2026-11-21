@@ -1,6 +1,6 @@
 import type { IntegrationHandler } from '@invoiceleaf/integration-sdk';
 import type { ElsterIntegrationConfig, SubmitUstvaInput, SubmitUstvaResult } from '../types.js';
-import { buildUstva, toErrorMessage } from './shared.js';
+import { buildUstva, toErrorMessage, ustvaPreviewResult } from './shared.js';
 
 /** Stable handle for the customer's ELSTER certificate (the externalAuth provider). */
 const CERT_HANDLE = 'elster-cert';
@@ -41,7 +41,10 @@ export const submitUstva: IntegrationHandler<
       };
     }
 
-    const { period, xml } = await buildUstva(context, input.period);
+    const { period, xml, computation } = await buildUstva(context, input.period);
+    // The figures this XML was built from, in the exact shape the preview returned, so the
+    // host can check they are the ones that were approved.
+    const figures = ustvaPreviewResult(period, computation);
     const result = await context.filing.submit({
       xml,
       formType: 'ustva',
@@ -50,6 +53,7 @@ export const submitUstva: IntegrationHandler<
       testMode: false,
       confirmToken: input.confirmToken,
       figuresHash: input.figuresHash,
+      figuresJson: JSON.stringify(figures),
     });
 
     return {

@@ -4,7 +4,7 @@
  */
 
 import type { Document } from '@invoiceleaf/integration-sdk';
-import type { ElsterContext, UstvaComputation } from '../types.js';
+import type { ElsterContext, PreviewUstvaResult, UstvaComputation } from '../types.js';
 import { USTVA_KENNZAHLEN } from '../mapping/index.js';
 import { base64, latin1Bytes } from '../encoding.js';
 
@@ -258,6 +258,35 @@ export function computeUstvaKennzahlen(documents: Document[]): UstvaComputation 
 
   const review = [...reviewMap.entries()].map(([reason, v]) => ({ reason, count: v.count, net: v.net }));
   return { kennzahlen, payable, documentCount, review };
+}
+
+/**
+ * The successful `preview-ustva` result for a period. The tax agent hashes this object
+ * when the figures are approved, and `submit-ustva` sends the same object (as
+ * `figuresJson`) so the host can check the filed figures are the approved ones. Both
+ * paths must build it here so the key order and values match exactly. It must not
+ * contain anything time-dependent, or the hashes would never match.
+ */
+export function ustvaPreviewResult(
+  period: ParsedPeriod,
+  computation: UstvaComputation
+): PreviewUstvaResult {
+  const { kennzahlen, payable, documentCount, review } = computation;
+  const base =
+    payable >= 0
+      ? `Estimated USt-VA payable for ${period.canonical}: ${payable.toFixed(2)}.`
+      : `Estimated USt-VA refund for ${period.canonical}: ${Math.abs(payable).toFixed(2)}.`;
+  const reviewNote = review.length > 0 ? ` ${review.length} item group(s) need review before filing.` : '';
+
+  return {
+    success: true,
+    period: period.canonical,
+    kennzahlen,
+    payable,
+    documentCount,
+    review,
+    message: base + reviewNote,
+  };
 }
 
 function round2(value: number): number {

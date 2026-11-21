@@ -17,7 +17,7 @@ export const validateU30: IntegrationHandler<
   try {
     const period = parsePeriod(input.period);
     const creds = await getFonCredentials(context);
-    const xml = await buildU30Xml(context, period);
+    const { xml } = await buildU30Xml(context, period);
     const result = await submitToFon(creds, 'U30', xml, false);
     const errors = (result.errors ?? []).map((e) => `${e.code}: ${e.text}`);
 

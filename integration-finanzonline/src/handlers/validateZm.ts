@@ -17,7 +17,7 @@ export const validateZm: IntegrationHandler<
   try {
     const period = parsePeriod(input.period);
     const creds = await getFonCredentials(context);
-    const xml = await buildZmXml(context, period);
+    const { xml } = await buildZmXml(context, period);
     const result = await submitToFon(creds, 'U13', xml, false);
     const errors = (result.errors ?? []).map((e) => `${e.code}: ${e.text}`);
 

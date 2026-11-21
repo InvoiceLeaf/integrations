@@ -13,7 +13,7 @@ export const exportZm: IntegrationHandler<
   FinanzOnlineConfig
 > = async (input, context): Promise<FileOutput> => {
   const period = parsePeriod(input.period);
-  const xml = await buildZmXml(context, period);
+  const { xml } = await buildZmXml(context, period);
   return {
     fileBase64: utf8ToBase64(xml),
     filename: `zm-${period.canonical}.xml`,

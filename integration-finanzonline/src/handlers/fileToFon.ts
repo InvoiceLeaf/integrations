@@ -50,7 +50,9 @@ export async function fileToFon(
   }
 
   // Build before opening the filing: a build failure should not leave an orphaned record.
-  const xml =
+  // The XML and the figures come from one document fetch, so the figures the host checks
+  // against the approval are exactly the ones in the XML.
+  const { xml, figures } =
     options.art === 'U30'
       ? await buildU30Xml(context, period)
       : await buildZmXml(context, period);
@@ -62,6 +64,7 @@ export async function fileToFon(
     testMode: false,
     confirmToken: options.confirmToken,
     figuresHash: options.figuresHash,
+    figuresJson: JSON.stringify(figures),
   });
 
   let result;

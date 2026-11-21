@@ -1,7 +1,7 @@
 import type { IntegrationHandler } from '@invoiceleaf/integration-sdk';
 import type { FinanzOnlineConfig, PreviewU30Input, PreviewU30Result } from '../types';
 import { computeU30 } from '../mapping/index';
-import { listDocumentsInWindow, parsePeriod, toErrorMessage } from './shared';
+import { listDocumentsInWindow, parsePeriod, toErrorMessage, u30PreviewResult } from './shared';
 
 /**
  * Read-only preview of the U30 Kennzahlen for a period. Returns JSON for the UI and
@@ -16,24 +16,7 @@ export const previewU30: IntegrationHandler<
   try {
     const period = parsePeriod(input.period);
     const documents = await listDocumentsInWindow(context, period.startMs, period.endMs);
-    const { kennzahlen, payable, documentCount, review } = computeU30(documents);
-
-    const base =
-      payable >= 0
-        ? `Estimated U30 payable (Zahllast) for ${period.canonical}: ${payable.toFixed(2)}.`
-        : `Estimated U30 credit (Gutschrift) for ${period.canonical}: ${Math.abs(payable).toFixed(2)}.`;
-    const reviewNote =
-      review.length > 0 ? ` ${review.length} item group(s) need review before filing.` : '';
-
-    return {
-      success: true,
-      period: period.canonical,
-      kennzahlen,
-      payable,
-      documentCount,
-      review,
-      message: base + reviewNote,
-    };
+    return u30PreviewResult(period, computeU30(documents));
   } catch (error) {
     context.logger.error('U30 preview failed', { error: toErrorMessage(error) });
     return {

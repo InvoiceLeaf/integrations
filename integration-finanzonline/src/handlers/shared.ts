@@ -23,7 +23,15 @@ import type { ZMBody } from 'fon-api/zm/current';
 import { createClient } from 'fon-api/core';
 import type { UploadResult } from 'fon-api/upload';
 import { computeU30, computeZmEntries } from '../mapping/index';
-import type { FonContext, FonCredentials, SubmitResult } from '../types';
+import type {
+  FonContext,
+  FonCredentials,
+  PreviewU30Result,
+  PreviewZmResult,
+  SubmitResult,
+  U30Computation,
+  ZmComputation,
+} from '../types';
 
 /** Page size used when listing documents for a period. */
 const LIST_PAGE_SIZE = 100;
@@ -299,16 +307,83 @@ export function assembleU30Erklaerung(
   return erklaerung;
 }
 
+// --- Preview results (shared by preview + submit) ---------------------------
+//
+// The tax agent hashes the preview result when the figures are approved, and the submit
+// path sends the same object (as `figuresJson`) so the host can check the filed figures
+// are the approved ones. Both paths must build it here so the key order and values match
+// exactly. It must not contain anything time-dependent, or the hashes would never match.
+
+/** The successful `preview-u30` result for a period. */
+export function u30PreviewResult(period: ParsedPeriod, computation: U30Computation): PreviewU30Result {
+  const { kennzahlen, payable, documentCount, review } = computation;
+  const base =
+    payable >= 0
+      ? `Estimated U30 payable (Zahllast) for ${period.canonical}: ${payable.toFixed(2)}.`
+      : `Estimated U30 credit (Gutschrift) for ${period.canonical}: ${Math.abs(payable).toFixed(2)}.`;
+  const reviewNote =
+    review.length > 0 ? ` ${review.length} item group(s) need review before filing.` : '';
+
+  return {
+    success: true,
+    period: period.canonical,
+    kennzahlen,
+    payable,
+    documentCount,
+    review,
+    message: base + reviewNote,
+  };
+}
+
+/** The successful `preview-zm` result for a period. */
+export function zmPreviewResult(period: ParsedPeriod, computation: ZmComputation): PreviewZmResult {
+  const { entries, documentCount, review } = computation;
+
+  // One "Kennzahl" per reported line, so the agent can hash and diff the figures the
+  // same way it does for the U30.
+  const kennzahlen: Record<string, number> = {};
+  let total = 0;
+  for (const entry of entries) {
+    kennzahlen[`${entry.uidMs}|${entry.klag}`] = entry.sumBgl;
+    total += entry.sumBgl;
+  }
+
+  const base =
+    entries.length > 0
+      ? `ZM for ${period.canonical}: ${entries.length} line(s), ${total.toFixed(2)} total intra-EU turnover.`
+      : `No intra-EU B2B supplies found for ${period.canonical}; nothing to report.`;
+  const reviewNote =
+    review.length > 0 ? ` ${review.length} item group(s) need review before filing.` : '';
+
+  return {
+    success: true,
+    period: period.canonical,
+    kennzahlen,
+    payable: total,
+    documentCount,
+    entries,
+    review,
+    message: base + reviewNote,
+  };
+}
+
 // --- XML builders (shared by export + submit) -------------------------------
 
-/** List the period's documents, compute the U30, and return the BMF-conformant XML. */
-export async function buildU30Xml(context: FonContext, period: ParsedPeriod): Promise<string> {
+/**
+ * List the period's documents once, compute the U30, and return the BMF-conformant XML
+ * together with the preview result for the same documents (the figures the XML is built from).
+ */
+export async function buildU30Xml(
+  context: FonContext,
+  period: ParsedPeriod
+): Promise<{ xml: string; figures: PreviewU30Result }> {
   const fastnr = normalizeFastnr(context.config.steuernummer);
   const companyName = context.config.companyName?.trim();
   const buildU30 = selectU30Builder(period.zrvon);
 
   const documents = await listDocumentsInWindow(context, period.startMs, period.endMs);
-  const { kennzahlen } = computeU30(documents);
+  const computation = computeU30(documents);
+  const { kennzahlen } = computation;
   // A U30 base cannot be negative; refuse rather than emit an invalid/inconsistent file.
   assertU30Buildable(kennzahlen);
 
@@ -335,17 +410,24 @@ export async function buildU30Xml(context: FonContext, period: ParsedPeriod): Pr
   };
 
   try {
-    return buildU30(body);
+    return { xml: buildU30(body), figures: u30PreviewResult(period, computation) };
   } catch (error) {
     throw new Error(`U30 XML failed BMF schema validation: ${describeBuildError(error)}`);
   }
 }
 
-/** List the period's documents, compute the ZM, and return the BMF-conformant XML. */
-export async function buildZmXml(context: FonContext, period: ParsedPeriod): Promise<string> {
+/**
+ * List the period's documents once, compute the ZM, and return the BMF-conformant XML
+ * together with the preview result for the same documents (the figures the XML is built from).
+ */
+export async function buildZmXml(
+  context: FonContext,
+  period: ParsedPeriod
+): Promise<{ xml: string; figures: PreviewZmResult }> {
   const fastnr = normalizeFastnr(context.config.steuernummer);
   const documents = await listDocumentsInWindow(context, period.startMs, period.endMs);
-  const { entries } = computeZmEntries(documents);
+  const computation = computeZmEntries(documents);
+  const { entries } = computation;
   if (entries.length === 0) {
     throw new Error(
       `No intra-EU B2B supplies found for ${period.canonical}, so there is nothing to report in a ZM.`
@@ -373,7 +455,7 @@ export async function buildZmXml(context: FonContext, period: ParsedPeriod): Pro
   };
 
   try {
-    return buildZm(body);
+    return { xml: buildZm(body), figures: zmPreviewResult(period, computation) };
   } catch (error) {
     throw new Error(`ZM XML failed BMF schema validation: ${describeBuildError(error)}`);
   }

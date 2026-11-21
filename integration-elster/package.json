@@ -1,6 +1,6 @@
 {
   "name": "@invoiceleaf/integration-elster",
-  "version": "2.0.2",
+  "version": "2.0.3",
   "description": "ELSTER / German Tax integration for InvoiceLeaf: USt-VA and EUER export plus verified ERiC filing via host capability",
   "homepage": "https://invoiceleaf.com",
   "repository": {
@@ -19,7 +19,8 @@
     "dev": "tsc --watch",
     "clean": "rm -rf dist",
     "prepublishOnly": "npm run clean && npm run build",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "npm run build && node --test test/*.test.mjs"
   },
   "keywords": [
     "invoiceleaf",

@@ -14,7 +14,7 @@ export const exportU30: IntegrationHandler<
   FinanzOnlineConfig
 > = async (input, context): Promise<FileOutput> => {
   const period = parsePeriod(input.period);
-  const xml = await buildU30Xml(context, period);
+  const { xml } = await buildU30Xml(context, period);
   return {
     fileBase64: utf8ToBase64(xml),
     filename: `u30-${period.canonical}.xml`,

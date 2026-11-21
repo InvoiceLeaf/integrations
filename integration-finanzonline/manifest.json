@@ -2,7 +2,7 @@
   "id": "integration-finanzonline",
   "name": "FinanzOnline / Austrian Tax",
   "description": "Generate FinanzOnline-ready U30 (USt-Voranmeldung) and ZM (Zusammenfassende Meldung) XML files, and file them directly to FinanzOnline with your webservice credentials.",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "author": {
     "name": "InvoiceLeaf",
     "email": "support@invoiceleaf.com",

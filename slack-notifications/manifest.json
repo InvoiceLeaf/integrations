@@ -2,7 +2,7 @@
   "id": "slack-notifications",
   "name": "Slack Notifications",
   "description": "Get real-time Slack notifications when invoices are uploaded, processed, or exported. Stay informed about your invoice activity without leaving Slack.",
-  "version": "1.0.9",
+  "version": "1.0.10",
   "author": {
     "name": "InvoiceLeaf",
     "email": "support@invoiceleaf.com",
@@ -12,7 +12,7 @@
   "iconUrl": "https://app.invoiceleaf.com/img/integrations/slack.png",
   "category": "communication",
   "tags": ["slack", "notifications", "alerts", "messaging", "real-time"],
-  "dataAccess": ["documents", "companies", "categories"],
+  "dataAccess": ["documents", "companies", "categories", "exports"],
   "externalAuth": [],
   "triggers": [
     {
