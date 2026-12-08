@@ -104,6 +104,16 @@ describe('handleDocumentProcessed', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('does not post for a duplicate of an invoice already in InvoiceLeaf', async () => {
+    const original = doc({});
+    const receipt = doc({ duplicateOfId: original.id });
+
+    const result = await handleDocumentProcessed({ documentId: receipt.id } as never, context([original, receipt]));
+
+    expect(result).toMatchObject({ success: true, skipped: true, reason: 'duplicate' });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('posts for a processed invoice', async () => {
     const invoice = doc({});
 

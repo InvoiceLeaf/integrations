@@ -95,6 +95,20 @@ export const handleDocumentProcessed: IntegrationHandler<
     };
   }
 
+  // A second copy of an invoice already announced (e.g. the receipt mailed with it) is not news
+  if (document.duplicateOfId) {
+    logger.info('Document is a duplicate, skipping', {
+      documentId: document.id,
+      duplicateOfId: document.duplicateOfId,
+    });
+    return {
+      success: true,
+      skipped: true,
+      reason: 'duplicate',
+      documentId: document.id,
+    };
+  }
+
   // Apply filters
   const filterResult = shouldNotify(document, config);
   const vendorName = getVendorName(document);
