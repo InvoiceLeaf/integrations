@@ -45,11 +45,18 @@ export function createMockContext(
       get: vi.fn().mockResolvedValue(null),
       findByExternal: vi.fn().mockResolvedValue(null),
       upsert: vi.fn().mockResolvedValue(undefined),
+      list: vi.fn().mockResolvedValue([]),
+      delete: vi.fn().mockResolvedValue(false),
     },
 
     payments: {
       list: vi.fn().mockResolvedValue({ items: [], page: 1, limit: 20, hasMore: false }),
       create: vi.fn().mockResolvedValue({ paymentId: 'payment-1', duplicate: false, status: 'MATCHED' }),
+    },
+
+    bank: {
+      listAccounts: vi.fn().mockResolvedValue({ items: [] }),
+      listTransactions: vi.fn().mockResolvedValue({ items: [], page: 1, limit: 20, hasMore: false }),
     },
 
     state: {
