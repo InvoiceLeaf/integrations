@@ -11,18 +11,54 @@ import type {
   SevdeskContactCreateInput,
   SevdeskInvoicePositionInput,
   SevdeskInvoiceUpsertInput,
+  SevdeskVoucherCreateInput,
+  SevdeskVoucherPositionInput,
 } from '../sevdesk/client.js';
 import { SevdeskApiError, SevdeskClient } from '../sevdesk/client.js';
 import { resolveSevdeskApiKey } from './auth.js';
 
 export const SYSTEM = 'sevdesk';
 export const ENTITY_INVOICE = 'invoice';
+export const ENTITY_VOUCHER = 'voucher';
 export const ENTITY_CONTACT = 'contact';
 export const SYNC_STATE_KEY = 'sevdesk:lastSuccessfulSyncAt';
 const DEFAULT_LOOKBACK_HOURS = 24;
 const DEFAULT_PAGE_SIZE = 50;
 const DEFAULT_MAX_DOCUMENTS_PER_RUN = 100;
 const MAX_REPORTED_FAILURES = 25;
+/** sevDesk contact category "Supplier" (3 is "Customer"). */
+const SUPPLIER_CONTACT_CATEGORY_ID = 2;
+/** sevDesk 2.0 expense tax rule "Vorsteuerabziehbare Aufwendungen" (0, 7 and 19 %). */
+const DEFAULT_EXPENSE_TAX_RULE_ID = '9';
+
+/** What a document became in sevDesk: a sales invoice, or an expense voucher for a supplier invoice. */
+export interface SyncedSevdeskRecord {
+  entity: typeof ENTITY_INVOICE | typeof ENTITY_VOUCHER;
+  id: string;
+  number?: string;
+  status?: string | number;
+}
+
+export function toSyncMetadata(record: SyncedSevdeskRecord): Record<string, unknown> {
+  if (record.entity === ENTITY_VOUCHER) {
+    return {
+      sevdeskVoucherId: record.id,
+      voucherNumber: record.number,
+      sevdeskStatus: record.status,
+    };
+  }
+  return {
+    sevdeskInvoiceId: record.id,
+    invoiceNumber: record.number,
+    sevdeskStatus: record.status,
+  };
+}
+
+interface VoucherDefaults {
+  status: SevdeskVoucherCreateInput['status'];
+  tax: SevdeskVoucherCreateInput['tax'];
+  account: SevdeskVoucherCreateInput['account'];
+}
 
 export interface RuntimeDefaults {
   contactPersonId?: number;
@@ -37,6 +73,8 @@ export interface RuntimeDefaults {
   defaultCurrency: string;
   defaultTaxRate: number;
   contactCategoryId: number;
+  /** Resolved on the first supplier invoice of a run, so a missing booking account only fails those. */
+  voucherDefaults?: Promise<VoucherDefaults>;
 }
 
 export const syncInvoices: IntegrationHandler<
@@ -137,7 +175,7 @@ export const syncInvoices: IntegrationHandler<
         }
 
         try {
-          const syncedInvoice = await syncSingleDocument(
+          const synced = await syncSingleDocument(
             context,
             sevdeskClient,
             document,
@@ -149,14 +187,10 @@ export const syncInvoices: IntegrationHandler<
           await context.data.patchDocumentIntegrationMeta({
             documentId: document.id,
             system: SYSTEM,
-            externalId: syncedInvoice.id,
+            externalId: synced.id,
             status: 'synced',
             lastSyncedAt: new Date().toISOString(),
-            metadata: {
-              sevdeskInvoiceId: syncedInvoice.id,
-              invoiceNumber: syncedInvoice.invoiceNumber,
-              sevdeskStatus: syncedInvoice.status,
-            },
+            metadata: toSyncMetadata(synced),
           });
         } catch (error) {
           resultBase.failed += 1;
@@ -241,7 +275,11 @@ export async function syncSingleDocument(
   document: Document,
   runtimeDefaults: RuntimeDefaults,
   contactCache: Map<string, SevdeskContact>
-): Promise<{ id: string; invoiceNumber?: string; status?: string | number }> {
+): Promise<SyncedSevdeskRecord> {
+  if (document.accountingType === 'PAYABLE') {
+    return syncSupplierInvoice(context, client, document, runtimeDefaults, contactCache);
+  }
+
   const contact = await resolveContact(context, client, document, runtimeDefaults, contactCache);
 
   if (!contact.id) {
@@ -288,7 +326,179 @@ export async function syncSingleDocument(
     },
   });
 
-  return syncedInvoice;
+  return {
+    entity: ENTITY_INVOICE,
+    id: syncedInvoice.id,
+    number: syncedInvoice.invoiceNumber,
+    status: syncedInvoice.status,
+  };
+}
+
+/**
+ * A supplier invoice becomes an expense voucher (Beleg), created once. sevDesk
+ * only lets drafts change, and from then on the voucher is the bookkeeper's
+ * record, so a document that already has one is left as it is.
+ */
+async function syncSupplierInvoice(
+  context: IntegrationContext<SevdeskIntegrationConfig>,
+  client: SevdeskClient,
+  document: Document,
+  runtimeDefaults: RuntimeDefaults,
+  contactCache: Map<string, SevdeskContact>
+): Promise<SyncedSevdeskRecord> {
+  const existing = await context.mappings.get({
+    system: SYSTEM,
+    entity: ENTITY_VOUCHER,
+    localId: document.id,
+  });
+  if (existing?.externalId) {
+    const status = existing.metadata?.status;
+    return {
+      entity: ENTITY_VOUCHER,
+      id: existing.externalId,
+      number: typeof existing.metadata?.voucherNumber === 'string' ? existing.metadata.voucherNumber : undefined,
+      status: typeof status === 'string' || typeof status === 'number' ? status : undefined,
+    };
+  }
+
+  runtimeDefaults.voucherDefaults ??= resolveVoucherDefaults(context, client);
+  const voucherDefaults = await runtimeDefaults.voucherDefaults;
+
+  const voucherDate = toSevDate(document.invoiceDate) ?? toSevDateFromTimestamp(document.created);
+  if (!voucherDate) {
+    throw new Error(`Document ${document.id} is missing invoice date information.`);
+  }
+  const positions = buildVoucherPositions(document, runtimeDefaults);
+
+  const contact = await resolveContact(context, client, document, runtimeDefaults, contactCache);
+  if (!contact.id) {
+    throw new Error(`Failed to resolve sevDesk contact for document ${document.id}: contact has no id`);
+  }
+
+  const currency = trimToUndefined(document.currency?.code) ?? runtimeDefaults.defaultCurrency;
+  const voucherNumber = trimToUndefined(document.invoiceId) ?? `InvoiceLeaf ${document.id}`;
+  // Reuse a voucher that an earlier run created but could not record, so a retry
+  // does not book the expense twice.
+  const voucher = (await client.findExpenseVoucher(voucherNumber, contact.id)) ?? await client.createExpenseVoucher({
+    voucherDate,
+    deliveryDate: toSevDate(document.deliveryDate) ?? voucherDate,
+    paymentDeadline: toSevDate(document.dueDate),
+    contactId: contact.id,
+    supplierName: trimToUndefined(document.supplier?.name),
+    description: voucherNumber,
+    status: voucherDefaults.status,
+    currency,
+    foreignCurrencyDeadline:
+      currency.toUpperCase() !== runtimeDefaults.defaultCurrency.toUpperCase() ? voucherDate : undefined,
+    tax: voucherDefaults.tax,
+    account: voucherDefaults.account,
+    positions,
+  });
+
+  const status = voucher.status ?? voucherDefaults.status;
+  await context.mappings.upsert({
+    system: SYSTEM,
+    entity: ENTITY_VOUCHER,
+    localId: document.id,
+    externalId: voucher.id,
+    metadata: {
+      voucherNumber,
+      status,
+    },
+  });
+
+  return { entity: ENTITY_VOUCHER, id: voucher.id, number: voucherNumber, status };
+}
+
+async function resolveVoucherDefaults(
+  context: IntegrationContext<SevdeskIntegrationConfig>,
+  client: SevdeskClient
+): Promise<VoucherDefaults> {
+  const status = context.config.voucherStatus === 100 ? 100 : 50;
+
+  if ((await client.getBookkeepingSystemVersion()) === '1.0') {
+    const accountingTypeId = toOptionalInt(context.config.expenseAccountingTypeId);
+    if (!accountingTypeId) {
+      throw new Error(
+        'Supplier invoices go to sevDesk as vouchers, which need a booking account. Your sevDesk account uses bookkeeping 1.0: set "Expense Accounting Type ID (sevDesk 1.0)" in the sevDesk integration settings.'
+      );
+    }
+    return {
+      status,
+      tax: { taxType: context.config.taxType ?? 'default' },
+      account: { accountingTypeId },
+    };
+  }
+
+  const accountNumber = trimToUndefined(context.config.expenseAccountNumber);
+  if (!accountNumber) {
+    throw new Error(
+      'Supplier invoices go to sevDesk as vouchers, which need a booking account. Set "Expense Account Number" in the sevDesk integration settings, for example 4930 (SKR03) or 6815 (SKR04) for office supplies.'
+    );
+  }
+
+  const taxRuleId = context.config.expenseTaxRuleId ?? DEFAULT_EXPENSE_TAX_RULE_ID;
+  const guidance = await client.getAccountGuidance(accountNumber);
+  if (!guidance?.accountDatevId) {
+    throw new Error(`sevDesk has no booking account ${accountNumber}.`);
+  }
+  const accountLabel = guidance.accountName ? `${accountNumber} (${guidance.accountName})` : accountNumber;
+  if (guidance.allowedReceiptTypes && !guidance.allowedReceiptTypes.includes('EXPENSE')) {
+    throw new Error(`sevDesk booking account ${accountLabel} cannot be used for expenses.`);
+  }
+  if (guidance.allowedTaxRules && !guidance.allowedTaxRules.some((rule) => String(rule.id) === taxRuleId)) {
+    throw new Error(`sevDesk booking account ${accountLabel} does not allow expense tax rule ${taxRuleId}.`);
+  }
+
+  return {
+    status,
+    tax: { taxRuleId },
+    account: { accountDatevId: guidance.accountDatevId },
+  };
+}
+
+/**
+ * One position per VAT rate when the document has a tax breakdown, otherwise
+ * one position for the whole amount. The booking account is the same for all.
+ */
+function buildVoucherPositions(document: Document, runtimeDefaults: RuntimeDefaults): SevdeskVoucherPositionInput[] {
+  const comment = defaultLineDescription(document);
+
+  const perTaxRate: SevdeskVoucherPositionInput[] = [];
+  for (const item of document.taxItems ?? []) {
+    const sum = toAmount(item.netAmount);
+    const taxRate = toAmount(item.taxPercentage);
+    if (sum !== undefined && sum !== 0 && taxRate !== undefined) {
+      perTaxRate.push({ net: true, sum, taxRate, comment });
+    }
+  }
+  if (perTaxRate.length > 0) {
+    return perTaxRate;
+  }
+
+  const net = toAmount(document.netAmount);
+  const tax = toAmount(document.taxAmount);
+  if (net !== undefined && net !== 0) {
+    const taxRate = roundTaxRate(toTaxRateFromAmounts(tax, net)) ?? runtimeDefaults.defaultTaxRate;
+    return [{ net: true, sum: net, taxRate, comment }];
+  }
+
+  const gross = toAmount(document.totalAmount);
+  if (gross !== undefined && gross !== 0) {
+    const taxRate =
+      roundTaxRate(tax !== undefined ? toTaxRateFromAmounts(tax, gross - tax) : undefined) ??
+      runtimeDefaults.defaultTaxRate;
+    return [{ net: false, sum: gross, taxRate, comment }];
+  }
+
+  throw new Error(
+    `Document ${document.id} has no net or total amount, so no sevDesk voucher can be created.`
+  );
+}
+
+/** A rate computed from rounded amounts (18.98) is snapped to the whole percent sevDesk accepts (19). */
+function roundTaxRate(rate: number | undefined): number | undefined {
+  return rate === undefined ? undefined : Math.round(rate);
 }
 
 export async function resolveRuntimeDefaults(
@@ -382,7 +592,8 @@ async function resolveContact(
 
   const createInput: SevdeskContactCreateInput = {
     name: contactName,
-    categoryId: runtimeDefaults.contactCategoryId,
+    categoryId:
+      document.accountingType === 'PAYABLE' ? SUPPLIER_CONTACT_CATEGORY_ID : runtimeDefaults.contactCategoryId,
     customerNumber,
     taxNumber: trimToUndefined(company?.taxNumber),
     vatNumber: trimToUndefined(company?.vatId),
@@ -483,8 +694,8 @@ function buildLineItems(document: Document, runtimeDefaults: RuntimeDefaults): S
   for (const [index, item] of (document.lineItems ?? []).entries()) {
     const quantity = toFiniteNumber(item.quantity, 1);
     const safeQuantity = Math.max(quantity === 0 ? 1 : Math.abs(quantity), 1);
-    const computedLineAmount = firstFinite(item.netAmount, item.totalAmount, 0) ?? 0;
-    const unitAmount = toFiniteNumber(item.unitAmount, computedLineAmount / safeQuantity);
+    const computedLineAmount = firstFinite(toAmount(item.netAmount), toAmount(item.totalAmount), 0) ?? 0;
+    const unitAmount = toAmount(item.unitAmount) ?? computedLineAmount / safeQuantity;
     const taxRate =
       toTaxRateFromAmounts(item.taxAmount, item.netAmount) ??
       toFiniteNumber(document.taxItems?.[0]?.taxPercentage, runtimeDefaults.defaultTaxRate);
@@ -511,7 +722,11 @@ function buildLineItems(document: Document, runtimeDefaults: RuntimeDefaults): S
     return filtered;
   }
 
-  const rawAmount = firstFinite(document.netAmount, document.totalAmount, document.amountDue);
+  const rawAmount = firstFinite(
+    toAmount(document.netAmount),
+    toAmount(document.totalAmount),
+    toAmount(document.amountDue)
+  );
   const amount = rawAmount !== undefined ? Math.abs(rawAmount) : undefined;
   if (amount === undefined || amount === 0) {
     throw new Error(
@@ -588,6 +803,11 @@ export function isSyncableDocument(document: Document, includeDraftDocuments: bo
     return false;
   }
 
+  // A supplier invoice voucher is created once and not changed afterwards, so wait for the extracted figures.
+  if (document.accountingType === 'PAYABLE' && document.processed === false) {
+    return false;
+  }
+
   return true;
 }
 
@@ -632,14 +852,26 @@ function toSevDateFromTimestamp(value: number | undefined): string | undefined {
   return `${String(date.getUTCDate()).padStart(2, '0')}.${String(date.getUTCMonth() + 1).padStart(2, '0')}.${date.getUTCFullYear()}`;
 }
 
-function toTaxRateFromAmounts(
-  taxAmount: number | undefined,
-  netAmount: number | undefined
-): number | undefined {
-  if (!Number.isFinite(taxAmount) || !Number.isFinite(netAmount) || (netAmount as number) === 0) {
+/**
+ * The plugin runtime delivers document money fields (netAmount, taxAmount,
+ * totalAmount, unitAmount, amountDue, ...) as decimal strings to keep their
+ * precision, although the SDK types them as numbers.
+ */
+function toAmount(value: unknown): number | undefined {
+  if (value === undefined || value === null || value === '') {
     return undefined;
   }
-  const rate = ((taxAmount as number) / (netAmount as number)) * 100;
+  const amount = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(amount) ? amount : undefined;
+}
+
+function toTaxRateFromAmounts(taxValue: unknown, netValue: unknown): number | undefined {
+  const taxAmount = toAmount(taxValue);
+  const netAmount = toAmount(netValue);
+  if (taxAmount === undefined || netAmount === undefined || netAmount === 0) {
+    return undefined;
+  }
+  const rate = (taxAmount / netAmount) * 100;
   if (!Number.isFinite(rate)) {
     return undefined;
   }

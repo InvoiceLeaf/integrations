@@ -10,6 +10,14 @@ export interface SevdeskIntegrationConfig {
   taxType?: 'default' | 'eu' | 'noteu' | 'custom';
   taxRuleId?: '1' | '2' | '3' | '4' | '5' | '11' | '17' | '18' | '19' | '20' | '21';
   taxText?: string;
+  /** sevDesk 2.0: booking account number for supplier invoice vouchers, e.g. 4930 (SKR03) or 6815 (SKR04). */
+  expenseAccountNumber?: string;
+  /** sevDesk 2.0: expense tax rule for supplier invoice vouchers (9 = Vorsteuerabziehbare Aufwendungen). */
+  expenseTaxRuleId?: '8' | '9' | '10' | '12' | '13' | '14';
+  /** sevDesk 1.0 only: AccountingType id for supplier invoice vouchers. */
+  expenseAccountingTypeId?: number;
+  /** Status of new supplier invoice vouchers: 50 = draft, 100 = open (unpaid). */
+  voucherStatus?: 50 | 100;
   defaultTaxRate?: number;
   defaultCurrency?: string;
   initialSyncLookbackHours?: number;

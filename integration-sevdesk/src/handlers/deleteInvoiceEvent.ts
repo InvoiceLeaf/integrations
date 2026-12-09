@@ -2,7 +2,7 @@ import type { IntegrationContext, IntegrationHandler } from '@invoiceleaf/integr
 import type { SevdeskIntegrationConfig, HandlerResult } from '../types.js';
 import { SevdeskApiError, SevdeskClient } from '../sevdesk/client.js';
 import { resolveSevdeskApiKey } from './auth.js';
-import { ENTITY_INVOICE, SYSTEM } from './syncInvoices.js';
+import { ENTITY_INVOICE, ENTITY_VOUCHER, SYSTEM } from './syncInvoices.js';
 
 interface DocumentDeletedInput {
   documentId?: string;
@@ -32,6 +32,19 @@ export const deleteInvoiceEvent: IntegrationHandler<
     });
 
     if (!mapping?.externalId) {
+      const voucherMapping = await context.mappings.get({
+        system: SYSTEM,
+        entity: ENTITY_VOUCHER,
+        localId: documentId,
+      });
+      if (voucherMapping?.externalId) {
+        // A voucher is the bookkeeper's record of an expense; removing it is their call.
+        return {
+          success: true,
+          message: `sevDesk voucher ${voucherMapping.externalId} for deleted document ${documentId} was left unchanged. Delete it in sevDesk if it is no longer needed.`,
+        };
+      }
+
       return {
         success: true,
         message: `No sevDesk mapping exists for deleted document ${documentId}; nothing to cancel.`,

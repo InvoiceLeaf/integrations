@@ -1,8 +1,8 @@
 {
   "id": "integration-sevdesk",
   "name": "sevDesk",
-  "description": "Sync InvoiceLeaf invoices to sevDesk on a schedule with contact resolution and idempotent mappings.",
-  "version": "1.1.4",
+  "description": "Sync InvoiceLeaf invoices to sevDesk on a schedule: sales invoices as sevDesk invoices, supplier invoices as expense vouchers (Belege), with contact resolution and idempotent mappings.",
+  "version": "1.2.0",
   "author": {
     "name": "InvoiceLeaf",
     "email": "support@invoiceleaf.com",
@@ -53,6 +53,17 @@
       "configurable": true
     },
     {
+      "id": "on-document-processed",
+      "type": "event",
+      "name": "On Invoice Processed",
+      "description": "Sync InvoiceLeaf invoices to sevDesk as soon as their processing finishes",
+      "events": [
+        "document.processed"
+      ],
+      "handler": "syncInvoiceEvent",
+      "configurable": true
+    },
+    {
       "id": "on-document-updated",
       "type": "event",
       "name": "On Invoice Updated",
@@ -67,7 +78,7 @@
       "id": "on-document-deleted",
       "type": "event",
       "name": "On Invoice Deleted",
-      "description": "Cancel mapped sevDesk invoices when InvoiceLeaf invoices are deleted",
+      "description": "Cancel mapped sevDesk invoices when InvoiceLeaf invoices are deleted (supplier invoice vouchers are left unchanged)",
       "events": [
         "document.deleted"
       ],
@@ -193,6 +204,40 @@
         "title": "Tax Text",
         "default": "Umsatzsteuer 19%"
       },
+      "expenseAccountNumber": {
+        "type": "string",
+        "title": "Expense Account Number",
+        "description": "Booking account for supplier invoices, which sevDesk stores as expense vouchers (sevDesk 2.0). For example 4930 (SKR03) or 6815 (SKR04) for office supplies. Supplier invoices are not synced until this is set."
+      },
+      "expenseTaxRuleId": {
+        "type": "string",
+        "title": "Expense Tax Rule (sevDesk 2.0)",
+        "enum": [
+          "8",
+          "9",
+          "10",
+          "12",
+          "13",
+          "14"
+        ],
+        "default": "9",
+        "description": "9 = Vorsteuerabziehbare Aufwendungen, 8 = Innergemeinschaftliche Erwerbe, 10 = Nicht vorsteuerabziehbare Aufwendungen, 12/13/14 = Reverse Charge."
+      },
+      "expenseAccountingTypeId": {
+        "type": "number",
+        "title": "Expense Accounting Type ID (sevDesk 1.0)",
+        "description": "Only for sevDesk accounts on bookkeeping 1.0: the AccountingType id used for supplier invoice vouchers."
+      },
+      "voucherStatus": {
+        "type": "number",
+        "title": "Supplier Invoice Voucher Status",
+        "enum": [
+          50,
+          100
+        ],
+        "default": 50,
+        "description": "50 = Draft (review in sevDesk), 100 = Open (unpaid). A voucher is created once and not changed by later syncs."
+      },
       "defaultTaxRate": {
         "type": "number",
         "title": "Default Tax Rate",
@@ -297,8 +342,8 @@
         ]
       },
       {
-        "title": "Invoice Defaults",
-        "description": "Tax and invoice defaults for newly synced documents",
+        "title": "Sales Invoice Defaults",
+        "description": "Tax and invoice defaults for sales invoices synced to sevDesk",
         "fields": [
           "targetStatus",
           "sendTypeForOpenStatus",
@@ -308,6 +353,16 @@
           "taxText",
           "defaultTaxRate",
           "defaultCurrency"
+        ]
+      },
+      {
+        "title": "Supplier Invoices",
+        "description": "Supplier invoices become sevDesk expense vouchers (Belege)",
+        "fields": [
+          "expenseAccountNumber",
+          "expenseTaxRuleId",
+          "expenseAccountingTypeId",
+          "voucherStatus"
         ]
       },
       {

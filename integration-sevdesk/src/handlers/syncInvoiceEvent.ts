@@ -8,6 +8,7 @@ import {
   isSyncableDocument,
   resolveRuntimeDefaults,
   syncSingleDocument,
+  toSyncMetadata,
 } from './syncInvoices.js';
 
 export const syncInvoiceEvent: IntegrationHandler<
@@ -30,6 +31,16 @@ export const syncInvoiceEvent: IntegrationHandler<
     return {
       success: false,
       error: 'Missing documentId in event payload.',
+    };
+  }
+
+  // document.processed also fires for uploads that are not invoices, and those
+  // are deleted right after the event, so decide from the event snapshot.
+  const errorType = (input?.document as { errorType?: number } | undefined)?.errorType;
+  if (typeof errorType === 'number' && errorType !== 0) {
+    return {
+      success: true,
+      message: `Document ${documentId} was not processed into an invoice and was skipped.`,
     };
   }
 
@@ -60,7 +71,7 @@ export const syncInvoiceEvent: IntegrationHandler<
       };
     }
 
-    const syncedInvoice = await syncSingleDocument(
+    const synced = await syncSingleDocument(
       context,
       client,
       document,
@@ -72,14 +83,10 @@ export const syncInvoiceEvent: IntegrationHandler<
       await context.data.patchDocumentIntegrationMeta({
         documentId: document.id,
         system: SYSTEM,
-        externalId: syncedInvoice.id,
+        externalId: synced.id,
         status: 'synced',
         lastSyncedAt: new Date().toISOString(),
-        metadata: {
-          sevdeskInvoiceId: syncedInvoice.id,
-          invoiceNumber: syncedInvoice.invoiceNumber,
-          sevdeskStatus: syncedInvoice.status,
-        },
+        metadata: toSyncMetadata(synced),
       });
     } catch (metaError) {
       context.logger.warn('Could not patch sevDesk sync metadata after successful sync.', {

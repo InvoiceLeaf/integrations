@@ -73,6 +73,48 @@ export interface SevdeskInvoiceUpsertInput {
   positions: SevdeskInvoicePositionInput[];
 }
 
+export interface SevdeskVoucher {
+  id: string;
+  objectName?: string;
+  description?: string;
+  status?: string | number;
+}
+
+/** A booking account as /ReceiptGuidance/forAccountNumber describes it (sevDesk 2.0). */
+export interface SevdeskAccountGuidance {
+  accountDatevId?: number;
+  accountNumber?: string;
+  accountName?: string;
+  allowedTaxRules?: Array<{ id?: number; name?: string; description?: string }>;
+  allowedReceiptTypes?: string[];
+}
+
+export interface SevdeskVoucherPositionInput {
+  /** true: sum is net (sumNet); false: sum is gross (sumGross). All positions must agree. */
+  net: boolean;
+  sum: number;
+  taxRate: number;
+  comment?: string;
+}
+
+export interface SevdeskVoucherCreateInput {
+  voucherDate: string;
+  deliveryDate: string;
+  paymentDeadline?: string;
+  contactId: string;
+  supplierName?: string;
+  description: string;
+  status: 50 | 100;
+  currency: string;
+  /** Set when the voucher currency is not the account currency; sevDesk then looks up the rate for this day. */
+  foreignCurrencyDeadline?: string;
+  /** sevDesk 2.0: expense tax rule id. sevDesk 1.0: taxType. */
+  tax: { taxRuleId: string } | { taxType: string };
+  /** sevDesk 2.0: accountDatev id. sevDesk 1.0: accountingType id. */
+  account: { accountDatevId: number } | { accountingTypeId: number };
+  positions: SevdeskVoucherPositionInput[];
+}
+
 export class SevdeskApiError extends Error {
   public readonly status: number;
   public readonly responseBody: string;
@@ -270,6 +312,107 @@ export class SevdeskClient {
     return cancelled;
   }
 
+  async getAccountGuidance(accountNumber: string): Promise<SevdeskAccountGuidance | null> {
+    const response = await this.request<Record<string, unknown>>(
+      'GET',
+      '/ReceiptGuidance/forAccountNumber',
+      { accountNumber }
+    );
+    return parseObjects<SevdeskAccountGuidance>(response)[0] ?? null;
+  }
+
+  /** An expense voucher of this supplier whose description is exactly the given number. */
+  async findExpenseVoucher(description: string, contactId: string): Promise<SevdeskVoucher | null> {
+    const response = await this.request<Record<string, unknown>>('GET', '/Voucher', {
+      descriptionLike: description,
+      creditDebit: 'C',
+      'contact[id]': contactId,
+      'contact[objectName]': 'Contact',
+    });
+    return (
+      parseObjects<SevdeskVoucher>(response).find(
+        (voucher) => voucher.id !== undefined && voucher.description === description
+      ) ?? null
+    );
+  }
+
+  /**
+   * Creates an expense voucher (Beleg). Supplier invoices belong here, not in
+   * /Invoice, whose types are all sales invoices.
+   */
+  async createExpenseVoucher(input: SevdeskVoucherCreateInput): Promise<SevdeskVoucher> {
+    const voucher: Record<string, unknown> = {
+      objectName: 'Voucher',
+      mapAll: true,
+      voucherDate: input.voucherDate,
+      deliveryDate: input.deliveryDate,
+      supplier: {
+        id: Number(input.contactId),
+        objectName: 'Contact',
+      },
+      description: input.description,
+      status: input.status,
+      creditDebit: 'C',
+      voucherType: 'VOU',
+      currency: input.currency,
+    };
+    if (input.supplierName) {
+      voucher.supplierName = input.supplierName;
+    }
+    if (input.paymentDeadline) {
+      voucher.paymentDeadline = input.paymentDeadline;
+    }
+    if (input.foreignCurrencyDeadline) {
+      voucher.propertyForeignCurrencyDeadline = input.foreignCurrencyDeadline;
+    }
+    if ('taxRuleId' in input.tax) {
+      voucher.taxRule = { id: input.tax.taxRuleId, objectName: 'TaxRule' };
+    } else {
+      voucher.taxType = input.tax.taxType;
+    }
+
+    const account =
+      'accountDatevId' in input.account
+        ? { accountDatev: { id: input.account.accountDatevId, objectName: 'AccountDatev' } }
+        : { accountingType: { id: input.account.accountingTypeId, objectName: 'AccountingType' } };
+
+    const voucherPosSave = input.positions.map((position) => ({
+      objectName: 'VoucherPos',
+      mapAll: true,
+      ...account,
+      taxRate: position.taxRate,
+      net: position.net,
+      isAsset: false,
+      ...(position.net ? { sumNet: position.sum } : { sumGross: position.sum }),
+      comment: position.comment,
+    }));
+
+    const response = await this.request<Record<string, unknown>>(
+      'POST',
+      '/Voucher/Factory/saveVoucher',
+      undefined,
+      {
+        voucher,
+        voucherPosSave,
+        voucherPosDelete: null,
+      }
+    );
+
+    const objects = asRecord(response.objects);
+    const saved = asRecord(response.voucher) ?? asRecord(objects?.voucher) ?? objects;
+    const id = saved?.id;
+    if (id === undefined || id === null || String(id).length === 0) {
+      throw new Error('sevDesk did not return a voucher id.');
+    }
+
+    return {
+      id: String(id),
+      objectName: asString(saved?.objectName),
+      description: asString(saved?.description),
+      status: typeof saved?.status === 'number' ? saved.status : asString(saved?.status),
+    };
+  }
+
   async getInvoicePdf(invoiceId: string): Promise<SevdeskInvoicePdf> {
     const response = await this.request<Record<string, unknown>>(
       'GET',
@@ -334,7 +477,7 @@ function parseObjects<T>(response: Record<string, unknown>): T[] {
 }
 
 function parseSingle<T>(response: Record<string, unknown>): T | null {
-  const directInvoice = asRecord(response.invoice);
+  const directInvoice = asRecord(response.invoice) ?? asRecord(asRecord(response.objects)?.invoice);
   if (directInvoice) {
     return directInvoice as T;
   }
