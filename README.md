@@ -28,6 +28,17 @@ This directory contains npm packages for integrating with InvoiceLeaf.
 | [integration-stripe](./integration-stripe) | Two-way Stripe sync: invoices in both directions, plus payment recording and allocation |
 | [integration-paypal](./integration-paypal) | Two-way PayPal sync: invoices in both directions, plus payment recording and allocation |
 | [integration-braintree](./integration-braintree) | Records Braintree transactions as payments and allocates them to invoices (payments only) |
+| [integration-mollie](./integration-mollie) | Records Mollie payments and allocates them to invoices (payments only) |
+| [integration-gocardless](./integration-gocardless) | Records GoCardless direct debit payments and allocates them to invoices (payments only) |
+| [integration-sumup](./integration-sumup) | Records SumUp card transactions as payments (payments only) |
+| [integration-easybill](./integration-easybill) | Imports easybill sales invoices with PDF and their payments |
+| [integration-billomat](./integration-billomat) | Imports Billomat sales invoices with PDF and their payments |
+| [integration-fastbill](./integration-fastbill) | Imports FastBill sales invoices with PDF and their payments |
+| [integration-papierkram](./integration-papierkram) | Imports Papierkram sales invoices with PDF and their payments |
+| [integration-weclapp](./integration-weclapp) | Imports weclapp sales invoices with PDF and their payments |
+| [integration-invoiceninja](./integration-invoiceninja) | Imports Invoice Ninja invoices with PDF and their payments (hosted or self-hosted) |
+| [integration-holded](./integration-holded) | Imports Holded sales invoices with PDF and their payments |
+| [integration-qonto](./integration-qonto) | Imports the receipts attached to Qonto transactions and Qonto supplier invoices |
 
 ## Development
 

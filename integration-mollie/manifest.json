@@ -1,0 +1,102 @@
+{
+  "id": "integration-mollie",
+  "name": "Mollie",
+  "description": "Records paid Mollie payments as InvoiceLeaf payments and allocates them to open invoices whose invoice number appears in the payment description or metadata. No documents are imported.",
+  "version": "1.0.0",
+  "author": {
+    "name": "InvoiceLeaf",
+    "email": "support@invoiceleaf.com",
+    "url": "https://invoiceleaf.com"
+  },
+  "icon": "credit-card",
+  "iconUrl": "https://app.invoiceleaf.com/img/integrations/mollie.png",
+  "category": "payment",
+  "tags": [
+    "mollie",
+    "payments",
+    "reconciliation"
+  ],
+  "dataAccess": [
+    "documents",
+    "payments"
+  ],
+  "externalAuth": [
+    {
+      "provider": "mollie",
+      "name": "Mollie API Key",
+      "type": "api_key",
+      "apiKey": {
+        "instructions": "In the Mollie Web App, go to Developers > API keys, select the website profile you want to sync and copy its Live API key (starts with live_). Use the Test API key (starts with test_) to try the integration with test payments first."
+      }
+    }
+  ],
+  "triggers": [
+    {
+      "id": "sync-mollie-payments",
+      "type": "schedule",
+      "name": "Sync Mollie Payments",
+      "description": "Records paid Mollie payments and allocates them to open invoices matched by invoice number",
+      "schedule": "40 * * * *",
+      "handler": "syncMolliePayments",
+      "configurable": true
+    }
+  ],
+  "actions": [
+    {
+      "id": "test-connection",
+      "name": "Test Mollie Connection",
+      "description": "Verify the API key can read the payments of your Mollie website profile",
+      "handler": "testConnection",
+      "icon": "check"
+    }
+  ],
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "initialSyncLookbackDays": {
+        "type": "number",
+        "title": "Initial Sync Lookback (days)",
+        "description": "How far back the first run looks for payments. Later runs continue from a stored checkpoint.",
+        "default": 30,
+        "minimum": 1,
+        "maximum": 365
+      },
+      "maxPaymentsPerRun": {
+        "type": "number",
+        "title": "Max Payments Per Run",
+        "default": 100,
+        "minimum": 1,
+        "maximum": 1000
+      },
+      "matchByInvoiceNumber": {
+        "type": "boolean",
+        "title": "Match By Invoice Number",
+        "description": "When enabled, a payment whose description or metadata contains the invoice number of exactly one open InvoiceLeaf document in the same currency is allocated to that document.",
+        "default": true
+      },
+      "recordUnmatchedPayments": {
+        "type": "boolean",
+        "title": "Record Unmatched Payments",
+        "description": "When enabled, payments that cannot be matched to an invoice are still recorded as unmatched payments for manual reconciliation.",
+        "default": true
+      }
+    }
+  },
+  "ui": {
+    "configGroups": [
+      {
+        "title": "Payment Sync",
+        "description": "How Mollie payments are recorded",
+        "fields": [
+          "initialSyncLookbackDays",
+          "maxPaymentsPerRun",
+          "matchByInvoiceNumber",
+          "recordUnmatchedPayments"
+        ]
+      }
+    ]
+  },
+  "limits": {
+    "timeoutSeconds": 120
+  }
+}

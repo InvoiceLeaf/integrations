@@ -1,0 +1,117 @@
+{
+  "id": "integration-sumup",
+  "name": "SumUp",
+  "description": "Records successful SumUp card and online payments as InvoiceLeaf payments and allocates them to existing invoices when the payment description contains an invoice number. No documents are imported.",
+  "version": "1.0.0",
+  "author": {
+    "name": "InvoiceLeaf",
+    "email": "support@invoiceleaf.com",
+    "url": "https://invoiceleaf.com"
+  },
+  "icon": "credit-card",
+  "iconUrl": "https://app.invoiceleaf.com/img/integrations/sumup.png",
+  "category": "payment",
+  "tags": [
+    "sumup",
+    "card-payments",
+    "payments",
+    "reconciliation"
+  ],
+  "dataAccess": [
+    "documents",
+    "companies",
+    "payments"
+  ],
+  "externalAuth": [
+    {
+      "provider": "sumup",
+      "name": "SumUp API Key",
+      "type": "api_key",
+      "apiKey": {
+        "instructions": "Sign in at me.sumup.com, open Settings > For Developers > Toolkit > API Keys, click Create, name the key and paste the secret key here (not the public key). SumUp shows the key only once."
+      }
+    }
+  ],
+  "triggers": [
+    {
+      "id": "sync-sumup-payments",
+      "type": "schedule",
+      "name": "Sync SumUp Payments",
+      "description": "Records successful SumUp payments and allocates them to invoices matched by invoice number",
+      "schedule": "50 * * * *",
+      "handler": "syncSumUpPayments",
+      "configurable": true
+    }
+  ],
+  "actions": [
+    {
+      "id": "test-connection",
+      "name": "Test SumUp Connection",
+      "description": "Verify the API key can read the transaction history of the merchant account",
+      "handler": "testConnection",
+      "icon": "check"
+    }
+  ],
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "merchantCode": {
+        "type": "string",
+        "title": "Merchant Code",
+        "description": "Only needed when the API key has access to more than one SumUp merchant account. Leave empty to use the only merchant account of the key."
+      },
+      "initialSyncLookbackDays": {
+        "type": "number",
+        "title": "Initial Sync Lookback (days)",
+        "description": "Used only until the first successful run checkpoint is stored.",
+        "default": 30,
+        "minimum": 1,
+        "maximum": 365
+      },
+      "maxTransactionsPerRun": {
+        "type": "number",
+        "title": "Max Transactions Per Run",
+        "default": 50,
+        "minimum": 1,
+        "maximum": 500
+      },
+      "matchInvoiceNumbers": {
+        "type": "boolean",
+        "title": "Match Invoice Numbers",
+        "description": "When enabled, a transaction whose description contains the invoice number of exactly one open InvoiceLeaf invoice in the same currency is allocated to that invoice.",
+        "default": true
+      },
+      "recordUnmatchedTransactions": {
+        "type": "boolean",
+        "title": "Record Unmatched Transactions",
+        "description": "When enabled, transactions that cannot be matched to an invoice are still recorded as unmatched payments for manual reconciliation.",
+        "default": true
+      }
+    },
+    "required": []
+  },
+  "ui": {
+    "configGroups": [
+      {
+        "title": "SumUp Connection",
+        "description": "Merchant account to sync",
+        "fields": [
+          "merchantCode"
+        ]
+      },
+      {
+        "title": "Payment Sync",
+        "description": "How SumUp transactions are recorded",
+        "fields": [
+          "initialSyncLookbackDays",
+          "maxTransactionsPerRun",
+          "matchInvoiceNumbers",
+          "recordUnmatchedTransactions"
+        ]
+      }
+    ]
+  },
+  "limits": {
+    "timeoutSeconds": 120
+  }
+}

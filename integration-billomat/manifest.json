@@ -1,0 +1,98 @@
+{
+  "id": "integration-billomat",
+  "name": "Billomat",
+  "description": "Imports finalized Billomat invoices into InvoiceLeaf as receivables, with line items, tax rates, the client as a company and the invoice PDF, and records their payments.",
+  "version": "1.0.0",
+  "author": {
+    "name": "InvoiceLeaf",
+    "email": "support@invoiceleaf.com",
+    "url": "https://invoiceleaf.com"
+  },
+  "icon": "book",
+  "iconUrl": "https://app.invoiceleaf.com/img/integrations/billomat.png",
+  "category": "accounting",
+  "tags": [
+    "billomat",
+    "accounting",
+    "invoices",
+    "payments"
+  ],
+  "dataAccess": [
+    "documents",
+    "companies",
+    "payments"
+  ],
+  "externalAuth": [
+    {
+      "provider": "billomat",
+      "name": "Billomat API Key",
+      "type": "api_key",
+      "apiKey": {
+        "headerName": "X-BillomatApiKey",
+        "instructions": "In Billomat, open Einstellungen > Mitarbeiter, open your user, allow API access and generate a personal API key, then paste it here. The Billomat API needs the Business plan or higher. Enter your Billomat ID in the integration settings."
+      }
+    }
+  ],
+  "triggers": [
+    {
+      "id": "pull-billomat-invoices",
+      "type": "schedule",
+      "name": "Import Billomat Invoices",
+      "description": "Imports new open, overdue and paid Billomat invoices as receivables and records payments entered in Billomat",
+      "schedule": "20 * * * *",
+      "handler": "pullInvoicesFromBillomat",
+      "configurable": true
+    }
+  ],
+  "actions": [
+    {
+      "id": "test-connection",
+      "name": "Test Billomat Connection",
+      "description": "Verify the Billomat ID and API key by reading the invoice list",
+      "handler": "testConnection",
+      "icon": "check"
+    }
+  ],
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "billomatId": {
+        "type": "string",
+        "title": "Billomat ID",
+        "description": "The first part of your Billomat address: mycompany for mycompany.billomat.net."
+      },
+      "initialSyncLookbackDays": {
+        "type": "number",
+        "title": "Initial Import Lookback (days)",
+        "description": "How far back the first run imports invoices, by invoice date. Later runs continue from the last run.",
+        "default": 90,
+        "minimum": 1,
+        "maximum": 730
+      }
+    },
+    "required": [
+      "billomatId"
+    ]
+  },
+  "ui": {
+    "configGroups": [
+      {
+        "title": "Billomat Account",
+        "description": "Which Billomat account to import from",
+        "fields": [
+          "billomatId"
+        ]
+      },
+      {
+        "title": "Invoice Import",
+        "description": "How far back the first import reaches",
+        "fields": [
+          "initialSyncLookbackDays"
+        ]
+      }
+    ]
+  },
+  "limits": {
+    "timeoutSeconds": 120
+  }
+}

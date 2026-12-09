@@ -1,0 +1,109 @@
+{
+  "id": "integration-invoiceninja",
+  "name": "Invoice Ninja",
+  "description": "Imports your Invoice Ninja sales invoices as fully structured receivable documents, with the customer, line items, taxes and the invoice PDF, and records the payments applied to them so they are marked paid.",
+  "version": "1.0.0",
+  "author": {
+    "name": "InvoiceLeaf",
+    "email": "support@invoiceleaf.com",
+    "url": "https://invoiceleaf.com"
+  },
+  "icon": "book",
+  "iconUrl": "https://app.invoiceleaf.com/img/integrations/invoiceninja.png",
+  "category": "accounting",
+  "tags": [
+    "invoiceninja",
+    "invoicing",
+    "invoice-import",
+    "payments"
+  ],
+  "dataAccess": [
+    "documents",
+    "companies",
+    "payments"
+  ],
+  "externalAuth": [
+    {
+      "provider": "invoiceninja",
+      "name": "Invoice Ninja API Token",
+      "type": "api_key",
+      "apiKey": {
+        "instructions": "In Invoice Ninja, go to Settings > Account Management > Integrations > API Tokens, create a token and paste it here. If you host Invoice Ninja yourself, also enter its address in the integration settings."
+      }
+    }
+  ],
+  "triggers": [
+    {
+      "id": "pull-invoiceninja-invoices",
+      "type": "schedule",
+      "name": "Import Invoice Ninja Invoices",
+      "description": "Imports sent and paid Invoice Ninja invoices as documents and records their payments",
+      "schedule": "45 * * * *",
+      "handler": "pullInvoicesFromInvoiceNinja",
+      "configurable": true
+    }
+  ],
+  "actions": [
+    {
+      "id": "test-connection",
+      "name": "Test Invoice Ninja Connection",
+      "description": "Verify the API token against your Invoice Ninja company",
+      "handler": "testConnection",
+      "icon": "check"
+    }
+  ],
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "baseUrl": {
+        "type": "string",
+        "title": "Invoice Ninja URL",
+        "description": "Leave empty for the hosted service (https://invoicing.co). If you host Invoice Ninja yourself, enter its public HTTPS address without a path, for example https://invoicing.example.com."
+      },
+      "initialSyncLookbackDays": {
+        "type": "number",
+        "title": "Initial Import Lookback (days)",
+        "description": "The first run imports invoices changed in this many past days. Later runs continue from where the last one stopped.",
+        "default": 90,
+        "minimum": 1,
+        "maximum": 3650
+      },
+      "maxInvoicesPerRun": {
+        "type": "number",
+        "title": "Max Invoices Imported Per Run",
+        "default": 50,
+        "minimum": 1,
+        "maximum": 500
+      },
+      "attachInvoicePdf": {
+        "type": "boolean",
+        "title": "Attach Invoice PDF",
+        "description": "Store the Invoice Ninja PDF as the document file (the document data itself comes from the API, not from the PDF).",
+        "default": true
+      }
+    }
+  },
+  "ui": {
+    "configGroups": [
+      {
+        "title": "Invoice Ninja Connection",
+        "description": "Hosted service or your own installation",
+        "fields": [
+          "baseUrl"
+        ]
+      },
+      {
+        "title": "Invoice Import",
+        "description": "Which invoices are imported",
+        "fields": [
+          "initialSyncLookbackDays",
+          "maxInvoicesPerRun",
+          "attachInvoicePdf"
+        ]
+      }
+    ]
+  },
+  "limits": {
+    "timeoutSeconds": 120
+  }
+}

@@ -1,0 +1,122 @@
+{
+  "id": "integration-gocardless",
+  "name": "GoCardless",
+  "description": "Records collected GoCardless Direct Debit and bank payments as InvoiceLeaf payments and allocates them to existing invoices matched by the invoice number in the payment reference, description or metadata. No documents are imported.",
+  "version": "1.0.0",
+  "author": {
+    "name": "InvoiceLeaf",
+    "email": "support@invoiceleaf.com",
+    "url": "https://invoiceleaf.com"
+  },
+  "icon": "credit-card",
+  "iconUrl": "https://app.invoiceleaf.com/img/integrations/gocardless.png",
+  "category": "payment",
+  "tags": [
+    "gocardless",
+    "direct-debit",
+    "payments",
+    "reconciliation"
+  ],
+  "dataAccess": [
+    "documents",
+    "companies",
+    "payments"
+  ],
+  "externalAuth": [
+    {
+      "provider": "gocardless",
+      "name": "GoCardless Access Token",
+      "type": "api_key",
+      "apiKey": {
+        "instructions": "In the GoCardless dashboard, go to Developers > API settings, click Create and choose Access token. Give it a name, choose the read-only scope (read-write also works) and paste the token here. Only admins can create access tokens. The environment (live or sandbox) is set in the integration settings."
+      }
+    }
+  ],
+  "triggers": [
+    {
+      "id": "sync-gocardless-payments",
+      "type": "schedule",
+      "name": "Sync GoCardless Payments",
+      "description": "Records GoCardless payments confirmed as collected and allocates them to invoices matched by invoice number",
+      "schedule": "40 * * * *",
+      "handler": "syncGoCardlessPayments",
+      "configurable": true
+    }
+  ],
+  "actions": [
+    {
+      "id": "test-connection",
+      "name": "Test GoCardless Connection",
+      "description": "Verify the access token can read payment events from the GoCardless API",
+      "handler": "testConnection",
+      "icon": "check"
+    }
+  ],
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "environment": {
+        "type": "string",
+        "title": "Environment",
+        "description": "Which GoCardless environment the access token belongs to.",
+        "enum": [
+          "live",
+          "sandbox"
+        ],
+        "default": "live"
+      },
+      "initialSyncLookbackDays": {
+        "type": "number",
+        "title": "Initial Sync Lookback (days)",
+        "description": "Used only until the first successful run checkpoint is stored.",
+        "default": 30,
+        "minimum": 1,
+        "maximum": 365
+      },
+      "maxPaymentsPerRun": {
+        "type": "number",
+        "title": "Max Payments Per Run",
+        "default": 50,
+        "minimum": 1,
+        "maximum": 500
+      },
+      "matchInvoiceNumbers": {
+        "type": "boolean",
+        "title": "Match Invoice Numbers",
+        "description": "When enabled, a payment whose reference, description or metadata contains the invoice number of exactly one open InvoiceLeaf invoice in the same currency is allocated to that invoice.",
+        "default": true
+      },
+      "recordUnmatchedPayments": {
+        "type": "boolean",
+        "title": "Record Unmatched Payments",
+        "description": "When enabled, payments that cannot be matched to an invoice are still recorded as unmatched payments for manual reconciliation.",
+        "default": true
+      }
+    },
+    "required": []
+  },
+  "ui": {
+    "configGroups": [
+      {
+        "title": "GoCardless Connection",
+        "description": "Environment of the access token",
+        "fields": [
+          "environment"
+        ]
+      },
+      {
+        "title": "Payment Sync",
+        "description": "How GoCardless payments are recorded",
+        "fields": [
+          "initialSyncLookbackDays",
+          "maxPaymentsPerRun",
+          "matchInvoiceNumbers",
+          "recordUnmatchedPayments"
+        ]
+      }
+    ]
+  },
+  "limits": {
+    "timeoutSeconds": 120
+  }
+}

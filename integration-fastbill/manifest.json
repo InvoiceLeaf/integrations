@@ -1,0 +1,97 @@
+{
+  "id": "integration-fastbill",
+  "name": "FastBill",
+  "description": "Imports finalized FastBill invoices into InvoiceLeaf as receivables, with line items, tax rates, the customer as a company and the invoice PDF, and records their payments.",
+  "version": "1.0.0",
+  "author": {
+    "name": "InvoiceLeaf",
+    "email": "support@invoiceleaf.com",
+    "url": "https://invoiceleaf.com"
+  },
+  "icon": "book",
+  "iconUrl": "https://app.invoiceleaf.com/img/integrations/fastbill.png",
+  "category": "accounting",
+  "tags": [
+    "fastbill",
+    "accounting",
+    "invoices",
+    "payments"
+  ],
+  "dataAccess": [
+    "documents",
+    "companies",
+    "payments"
+  ],
+  "externalAuth": [
+    {
+      "provider": "fastbill",
+      "name": "FastBill API Key",
+      "type": "api_key",
+      "apiKey": {
+        "instructions": "In FastBill, open Einstellungen from the menu under your name at the top right. The API key is at the bottom of the page; if none is shown, create one with \"Neuen Key generieren\". Paste it here and enter the email address you log in to FastBill with in the integration settings."
+      }
+    }
+  ],
+  "triggers": [
+    {
+      "id": "pull-fastbill-invoices",
+      "type": "schedule",
+      "name": "Import FastBill Invoices",
+      "description": "Imports new open, overdue and paid FastBill invoices as receivables and records payments entered in FastBill",
+      "schedule": "50 * * * *",
+      "handler": "pullInvoicesFromFastbill",
+      "configurable": true
+    }
+  ],
+  "actions": [
+    {
+      "id": "test-connection",
+      "name": "Test FastBill Connection",
+      "description": "Verify the login email and API key by reading an invoice",
+      "handler": "testConnection",
+      "icon": "check"
+    }
+  ],
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "loginEmail": {
+        "type": "string",
+        "title": "Login Email",
+        "description": "The email address you log in to FastBill with. FastBill checks it together with the API key."
+      },
+      "initialSyncLookbackDays": {
+        "type": "number",
+        "title": "Initial Import Lookback (days)",
+        "description": "How far back the first run imports invoices. Later runs continue from the last run.",
+        "default": 90,
+        "minimum": 1,
+        "maximum": 730
+      }
+    },
+    "required": [
+      "loginEmail"
+    ]
+  },
+  "ui": {
+    "configGroups": [
+      {
+        "title": "FastBill Account",
+        "description": "Which FastBill account to import from",
+        "fields": [
+          "loginEmail"
+        ]
+      },
+      {
+        "title": "Invoice Import",
+        "description": "How far back the first import reaches",
+        "fields": [
+          "initialSyncLookbackDays"
+        ]
+      }
+    ]
+  },
+  "limits": {
+    "timeoutSeconds": 120
+  }
+}

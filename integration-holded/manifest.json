@@ -1,0 +1,98 @@
+{
+  "id": "integration-holded",
+  "name": "Holded",
+  "description": "Imports your Holded sales invoices as fully structured receivable documents, with the customer, line items, taxes and the invoice PDF, and records the payments made on them so they are marked paid.",
+  "version": "1.0.0",
+  "author": {
+    "name": "InvoiceLeaf",
+    "email": "support@invoiceleaf.com",
+    "url": "https://invoiceleaf.com"
+  },
+  "icon": "book",
+  "iconUrl": "https://app.invoiceleaf.com/img/integrations/holded.png",
+  "category": "accounting",
+  "tags": [
+    "holded",
+    "invoicing",
+    "invoice-import",
+    "payments"
+  ],
+  "dataAccess": [
+    "documents",
+    "companies",
+    "payments"
+  ],
+  "externalAuth": [
+    {
+      "provider": "holded",
+      "name": "Holded API Key",
+      "type": "api_key",
+      "apiKey": {
+        "instructions": "In Holded, go to Settings > API and click \"Generate new key\". Give the key the sales:invoices.read and contacts:contacts.read permissions, then copy it and paste it here. Holded shows the key only once."
+      }
+    }
+  ],
+  "triggers": [
+    {
+      "id": "pull-holded-invoices",
+      "type": "schedule",
+      "name": "Import Holded Invoices",
+      "description": "Imports approved Holded sales invoices as documents and records their payments, at most once per sync interval",
+      "schedule": "50 * * * *",
+      "handler": "pullInvoicesFromHolded",
+      "configurable": true
+    }
+  ],
+  "actions": [
+    {
+      "id": "test-connection",
+      "name": "Test Holded Connection",
+      "description": "Verify that the API key can read invoices and contacts",
+      "handler": "testConnection",
+      "icon": "check"
+    }
+  ],
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "initialSyncLookbackDays": {
+        "type": "number",
+        "title": "Initial Import Lookback (days)",
+        "description": "The first run imports invoices dated in this many past days. Later runs continue from where the last one stopped.",
+        "default": 90,
+        "minimum": 1,
+        "maximum": 3650
+      },
+      "syncIntervalHours": {
+        "type": "number",
+        "title": "Sync Interval (hours)",
+        "description": "How often Holded is checked. Every check uses calls from your Holded plan's monthly API quota; check more often only if your plan has room for it.",
+        "default": 6,
+        "minimum": 1,
+        "maximum": 24
+      },
+      "attachInvoicePdf": {
+        "type": "boolean",
+        "title": "Attach Invoice PDF",
+        "description": "Store the Holded PDF as the document file (the document data itself comes from the API, not from the PDF). Uses one API call per imported invoice.",
+        "default": true
+      }
+    }
+  },
+  "ui": {
+    "configGroups": [
+      {
+        "title": "Invoice Import",
+        "description": "Which invoices are imported and how often",
+        "fields": [
+          "initialSyncLookbackDays",
+          "syncIntervalHours",
+          "attachInvoicePdf"
+        ]
+      }
+    ]
+  },
+  "limits": {
+    "timeoutSeconds": 120
+  }
+}

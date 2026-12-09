@@ -1,0 +1,110 @@
+{
+  "id": "integration-qonto",
+  "name": "Qonto",
+  "description": "Imports the receipts and invoices attached to your Qonto transactions, and your Qonto supplier invoices, as InvoiceLeaf documents. Bank transactions are not imported; connect your bank account in InvoiceLeaf for that.",
+  "version": "1.0.0",
+  "author": {
+    "name": "InvoiceLeaf",
+    "email": "support@invoiceleaf.com",
+    "url": "https://invoiceleaf.com"
+  },
+  "icon": "landmark",
+  "iconUrl": "https://app.invoiceleaf.com/img/integrations/qonto.png",
+  "category": "payment",
+  "tags": [
+    "qonto",
+    "bank",
+    "receipts",
+    "supplier-invoices"
+  ],
+  "dataAccess": [
+    "documents"
+  ],
+  "externalAuth": [
+    {
+      "provider": "qonto",
+      "name": "Qonto Secret Key",
+      "type": "api_key",
+      "apiKey": {
+        "instructions": "In the Qonto web app, open Integrations and Partnerships > API key. Generate a secret key if there is none yet, copy it and paste it here. The login shown on the same page goes into the integration settings, not here."
+      }
+    }
+  ],
+  "triggers": [
+    {
+      "id": "pull-qonto-receipts",
+      "type": "schedule",
+      "name": "Import Qonto Receipts",
+      "description": "Imports PDF, JPEG and PNG files attached to completed Qonto transactions as documents",
+      "schedule": "15 * * * *",
+      "handler": "pullQontoReceipts",
+      "configurable": true
+    },
+    {
+      "id": "pull-qonto-supplier-invoices",
+      "type": "schedule",
+      "name": "Import Qonto Supplier Invoices",
+      "description": "Imports the files of Qonto supplier invoices as documents, skipping files already imported as transaction receipts",
+      "schedule": "45 * * * *",
+      "handler": "pullQontoSupplierInvoices",
+      "configurable": true
+    }
+  ],
+  "actions": [
+    {
+      "id": "test-connection",
+      "name": "Test Qonto Connection",
+      "description": "Verify the login and secret key by reading your Qonto organization and its bank accounts",
+      "handler": "testConnection",
+      "icon": "check"
+    }
+  ],
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "login": {
+        "type": "string",
+        "title": "Qonto Login",
+        "description": "The login shown next to the secret key under Integrations and Partnerships > API key in the Qonto web app."
+      },
+      "initialSyncLookbackDays": {
+        "type": "number",
+        "title": "Initial Lookback (days)",
+        "description": "How far back the first run looks for receipts and supplier invoices. Later runs continue from where the previous run stopped.",
+        "default": 90,
+        "minimum": 1,
+        "maximum": 365
+      },
+      "bankAccount": {
+        "type": "string",
+        "title": "Bank Account (optional)",
+        "description": "Import receipts from this Qonto account only. Enter its IBAN or Qonto account ID, or leave empty for all accounts. Supplier invoices are not tied to an account and are always imported."
+      }
+    },
+    "required": [
+      "login"
+    ]
+  },
+  "ui": {
+    "configGroups": [
+      {
+        "title": "Qonto Connection",
+        "description": "Organization login",
+        "fields": [
+          "login"
+        ]
+      },
+      {
+        "title": "Import",
+        "description": "What is imported and from when",
+        "fields": [
+          "initialSyncLookbackDays",
+          "bankAccount"
+        ]
+      }
+    ]
+  },
+  "limits": {
+    "timeoutSeconds": 240
+  }
+}

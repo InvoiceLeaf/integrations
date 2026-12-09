@@ -1,0 +1,84 @@
+{
+  "id": "integration-easybill",
+  "name": "easybill",
+  "description": "Imports finalized easybill invoices as fully structured receivable documents with line items, tax breakdown, customer and the original PDF, and records the payments booked on them in easybill so the documents are marked paid.",
+  "version": "1.0.0",
+  "author": {
+    "name": "InvoiceLeaf",
+    "email": "support@invoiceleaf.com",
+    "url": "https://invoiceleaf.com"
+  },
+  "icon": "book",
+  "iconUrl": "https://app.invoiceleaf.com/img/integrations/easybill.png",
+  "category": "accounting",
+  "tags": [
+    "easybill",
+    "invoicing",
+    "invoice-import",
+    "payments"
+  ],
+  "dataAccess": [
+    "documents",
+    "companies",
+    "payments"
+  ],
+  "externalAuth": [
+    {
+      "provider": "easybill",
+      "name": "easybill API Key",
+      "type": "api_key",
+      "apiKey": {
+        "headerName": "Authorization",
+        "prefix": "Bearer ",
+        "instructions": "In easybill, click your user name at the bottom left, open Profil und Einstellungen and scroll down to API Key. If no key is shown, click Neuen Schlüssel generieren and save at the top right. Copy the key and paste it here."
+      }
+    }
+  ],
+  "triggers": [
+    {
+      "id": "pull-easybill-invoices",
+      "type": "schedule",
+      "name": "Import easybill Invoices",
+      "description": "Imports finalized easybill invoices created or changed since the last run as documents, and records the payments booked on them",
+      "schedule": "20 * * * *",
+      "handler": "pullInvoicesFromEasybill",
+      "configurable": true
+    }
+  ],
+  "actions": [
+    {
+      "id": "test-connection",
+      "name": "Test easybill Connection",
+      "description": "Verify the API key can read invoices",
+      "handler": "testConnection",
+      "icon": "check"
+    }
+  ],
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "initialSyncLookbackDays": {
+        "type": "number",
+        "title": "Initial Import Lookback (days)",
+        "description": "The first run imports invoices created or changed in this many past days. Later runs continue from the stored checkpoint.",
+        "default": 90,
+        "minimum": 1,
+        "maximum": 730
+      }
+    }
+  },
+  "ui": {
+    "configGroups": [
+      {
+        "title": "Invoice Import",
+        "description": "Which easybill invoices are imported",
+        "fields": [
+          "initialSyncLookbackDays"
+        ]
+      }
+    ]
+  },
+  "limits": {
+    "timeoutSeconds": 120
+  }
+}

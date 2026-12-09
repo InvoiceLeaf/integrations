@@ -1,0 +1,113 @@
+{
+  "id": "integration-papierkram",
+  "name": "Papierkram",
+  "description": "Imports your Papierkram sales invoices as fully structured documents with line items, VAT breakdown, customer and PDF, and records their payments so they show as paid.",
+  "version": "1.0.0",
+  "author": {
+    "name": "InvoiceLeaf",
+    "email": "support@invoiceleaf.com",
+    "url": "https://invoiceleaf.com"
+  },
+  "icon": "book",
+  "iconUrl": "https://app.invoiceleaf.com/img/integrations/papierkram.png",
+  "category": "accounting",
+  "tags": [
+    "papierkram",
+    "accounting",
+    "invoice-import",
+    "payments"
+  ],
+  "dataAccess": [
+    "documents",
+    "companies",
+    "payments"
+  ],
+  "externalAuth": [
+    {
+      "provider": "papierkram",
+      "name": "Papierkram API Token",
+      "type": "api_key",
+      "apiKey": {
+        "instructions": "In Papierkram, open Einstellungen > API, enter a name for the new token (for example InvoiceLeaf), create it, and paste the token here. The API is available on the Papierkram plans M and L. Enter your account subdomain in the integration settings."
+      }
+    }
+  ],
+  "triggers": [
+    {
+      "id": "pull-papierkram-invoices",
+      "type": "schedule",
+      "name": "Import Papierkram Invoices",
+      "description": "Imports issued Papierkram sales invoices as documents and records their payments",
+      "schedule": "20 * * * *",
+      "handler": "pullInvoicesFromPapierkram",
+      "configurable": true
+    }
+  ],
+  "actions": [
+    {
+      "id": "test-connection",
+      "name": "Test Papierkram Connection",
+      "description": "Verify the API token and subdomain can read invoices (uses no API credits)",
+      "handler": "testConnection",
+      "icon": "check"
+    }
+  ],
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "subdomain": {
+        "type": "string",
+        "title": "Account Subdomain",
+        "description": "The part before .papierkram.de in your Papierkram address, for example meinefirma for meinefirma.papierkram.de."
+      },
+      "lookbackDays": {
+        "type": "number",
+        "title": "Lookback (days)",
+        "description": "Invoices dated within this many days are imported and checked for new payments on every run.",
+        "default": 90,
+        "minimum": 1,
+        "maximum": 730
+      },
+      "maxInvoicesPerRun": {
+        "type": "number",
+        "title": "Max New Invoices Per Run",
+        "description": "Further new invoices are imported on the next runs. Keeps each run within the Papierkram request rate limit.",
+        "default": 25,
+        "minimum": 1,
+        "maximum": 100
+      },
+      "attachProviderPdf": {
+        "type": "boolean",
+        "title": "Attach Papierkram PDF",
+        "description": "Store the Papierkram invoice PDF as the document file. Each PDF download uses Papierkram API credits.",
+        "default": true
+      }
+    },
+    "required": [
+      "subdomain"
+    ]
+  },
+  "ui": {
+    "configGroups": [
+      {
+        "title": "Papierkram Connection",
+        "description": "Which Papierkram account to read",
+        "fields": [
+          "subdomain"
+        ]
+      },
+      {
+        "title": "Invoice Import",
+        "description": "Which invoices are imported and how",
+        "fields": [
+          "lookbackDays",
+          "maxInvoicesPerRun",
+          "attachProviderPdf"
+        ]
+      }
+    ]
+  },
+  "limits": {
+    "timeoutSeconds": 120
+  }
+}
