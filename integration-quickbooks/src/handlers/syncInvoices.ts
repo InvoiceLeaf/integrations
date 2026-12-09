@@ -560,7 +560,7 @@ function isSyncableDocument(document: Document, includeDraftDocuments: boolean, 
   }
 
   // Skip zero-amount documents — they indicate missing or invalid data
-  const amount = document.totalAmount ?? document.netAmount ?? document.amountDue;
+  const amount = firstFinite(document.totalAmount, document.netAmount, document.amountDue);
   if (amount === 0) {
     return false;
   }

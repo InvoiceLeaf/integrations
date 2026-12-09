@@ -39,8 +39,8 @@ function makeDocument(overrides: Partial<Document> = {}): Document {
     invoiceId: 'INV-001',
     invoiceDate: '2026-01-15',
     created: Date.parse('2026-01-15T00:00:00Z'),
-    netAmount: 100,
-    totalAmount: 119,
+    netAmount: '100.00',
+    totalAmount: '119.00',
     accountingType: 'PAYABLE',
     documentStatus: 'ISSUED',
     processed: true,
@@ -60,10 +60,10 @@ function makeDocument(overrides: Partial<Document> = {}): Document {
       {
         name: 'Service Line',
         quantity: 2,
-        unitAmount: 50,
-        netAmount: 100,
-        taxAmount: 19,
-        totalAmount: 119,
+        unitAmount: '50.00',
+        netAmount: '100.00',
+        taxAmount: '19.00',
+        totalAmount: '119.00',
       },
     ],
     currency: { code: 'EUR' },
@@ -891,7 +891,7 @@ describe('syncInvoices handler', () => {
   it('creates fallback line item from document amounts when no line items', async () => {
     const doc = makeDocument({
       lineItems: [],
-      netAmount: 250,
+      netAmount: '250.00',
     });
     const ctx = createMockContext();
 

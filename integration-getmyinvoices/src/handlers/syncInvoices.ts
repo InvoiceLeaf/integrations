@@ -715,10 +715,11 @@ export function isSyncableDocument(document: Document, includeDraftDocuments: bo
 }
 
 function toOptionalAmountString(value: number | undefined): string | undefined {
-  if (!Number.isFinite(value)) {
+  const amount = firstFinite(value);
+  if (amount === undefined) {
     return undefined;
   }
-  return roundTo2(value as number).toFixed(2);
+  return roundTo2(amount).toFixed(2);
 }
 
 function roundTo2(value: number): number {
@@ -726,13 +727,15 @@ function roundTo2(value: number): number {
 }
 
 function toTaxRateFromAmounts(
-  taxAmount: number | undefined,
-  netAmount: number | undefined
+  taxValue: number | undefined,
+  netValue: number | undefined
 ): number | undefined {
-  if (!Number.isFinite(taxAmount) || !Number.isFinite(netAmount) || (netAmount as number) === 0) {
+  const taxAmount = firstFinite(taxValue);
+  const netAmount = firstFinite(netValue);
+  if (taxAmount === undefined || netAmount === undefined || netAmount === 0) {
     return undefined;
   }
-  const rate = ((taxAmount as number) / (netAmount as number)) * 100;
+  const rate = (taxAmount / netAmount) * 100;
   if (!Number.isFinite(rate)) {
     return undefined;
   }

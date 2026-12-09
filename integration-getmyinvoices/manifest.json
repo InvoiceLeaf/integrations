@@ -2,7 +2,7 @@
   "id": "integration-getmyinvoices",
   "name": "GetMyInvoices",
   "description": "Bi-directional InvoiceLeaf <-> GetMyInvoices document synchronization with scheduled and event-driven sync.",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "author": {
     "name": "InvoiceLeaf",
     "email": "support@invoiceleaf.com",

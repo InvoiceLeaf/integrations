@@ -39,6 +39,11 @@ export function createMockContext(
       create: vi.fn().mockResolvedValue({ paymentId: 'payment-1', duplicate: false, status: 'MATCHED' }),
     },
 
+    bank: {
+      listAccounts: vi.fn().mockResolvedValue({ items: [] }),
+      listTransactions: vi.fn().mockResolvedValue({ items: [], page: 1, limit: 20, hasMore: false }),
+    },
+
     credentials: {
       getAccessToken: vi.fn().mockResolvedValue('oauth-token'),
       getApiKey: vi.fn().mockResolvedValue('test-api-key'),
@@ -50,6 +55,8 @@ export function createMockContext(
       get: vi.fn().mockResolvedValue(null),
       findByExternal: vi.fn().mockResolvedValue(null),
       upsert: vi.fn().mockResolvedValue(undefined),
+      list: vi.fn().mockResolvedValue([]),
+      delete: vi.fn().mockResolvedValue(false),
     },
 
     state: {

@@ -1,5 +1,5 @@
 import type { Document, IntegrationContext, IntegrationHandler, ScheduleInput } from '@invoiceleaf/integration-sdk';
-import { toBoundedInt, trimToUndefined } from '@invoiceleaf/integration-sdk';
+import { firstFinite, toBoundedInt, trimToUndefined } from '@invoiceleaf/integration-sdk';
 import type {
   LexofficeIntegrationConfig,
   LexofficeSyncState,
@@ -272,7 +272,7 @@ function isSyncableDocument(document: Document, includeDraftDocuments: boolean, 
   }
 
   // Skip zero-amount documents — they indicate missing or invalid data
-  const amount = document.totalAmount ?? document.netAmount ?? document.amountDue;
+  const amount = firstFinite(document.totalAmount, document.netAmount, document.amountDue);
   if (amount === 0) {
     return false;
   }

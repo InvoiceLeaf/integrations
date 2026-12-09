@@ -85,18 +85,18 @@ describe('isSyncableDocument', () => {
   });
 
   it('returns false for zero-amount document', () => {
-    const doc = createMockDocument({ totalAmount: 0, netAmount: 0, amountDue: 0 });
+    const doc = createMockDocument({ totalAmount: '0.00', netAmount: '0.00', amountDue: '0.00' });
     expect(isSyncableDocument(doc, false)).toBe(false);
   });
 
   it('returns true when totalAmount is zero but netAmount is non-zero', () => {
-    const doc = createMockDocument({ totalAmount: 0, netAmount: 100 });
+    const doc = createMockDocument({ totalAmount: '0.00', netAmount: '100.00' });
     // totalAmount is checked first and is 0, so false
     expect(isSyncableDocument(doc, false)).toBe(false);
   });
 
   it('returns true when only amountDue is non-zero', () => {
-    const doc = createMockDocument({ totalAmount: undefined, netAmount: undefined, amountDue: 50 });
+    const doc = createMockDocument({ totalAmount: undefined, netAmount: undefined, amountDue: '50.00' });
     expect(isSyncableDocument(doc, false)).toBe(true);
   });
 

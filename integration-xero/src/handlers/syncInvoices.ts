@@ -394,7 +394,7 @@ function buildLineItems(document: Document, accountCode?: string): XeroInvoiceLi
     const unitAmount = computedLineAmount !== undefined
       ? toFiniteNumber(item.unitAmount, computedLineAmount / safeQuantity)
       : toFiniteNumber(item.unitAmount, 0);
-    const taxAmount = Number.isFinite(item.taxAmount) ? (item.taxAmount as number) : undefined;
+    const taxAmount = firstFinite(item.taxAmount);
 
     lineItems.push({
       Description: trimToUndefined(item.name) || defaultLineDescription(document),

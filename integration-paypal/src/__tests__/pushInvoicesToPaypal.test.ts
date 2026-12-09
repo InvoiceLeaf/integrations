@@ -16,11 +16,11 @@ function document(overrides: Record<string, unknown> = {}): Record<string, unkno
     invoiceDate: '2026-07-20',
     dueDate: '2026-08-19',
     currency: { code: 'EUR' },
-    totalAmount: 250,
+    totalAmount: '250.00',
     receiver: { id: 'company-9', name: 'Kunde AG', email: 'kunde@example.test' },
     lineItems: [
-      { name: 'Development', quantity: 10, unitAmount: 20, totalAmount: 200 },
-      { name: 'Hosting', quantity: 1, unitAmount: 50, totalAmount: 50 },
+      { name: 'Development', quantity: 10, unitAmount: '20.00', totalAmount: '200.00' },
+      { name: 'Hosting', quantity: 1, unitAmount: '50.00', totalAmount: '50.00' },
     ],
     ...overrides,
   };

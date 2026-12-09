@@ -190,6 +190,34 @@ describe('syncInvoices handler', () => {
     expect(context.data.patchDocumentIntegrationMeta).toHaveBeenCalled();
   });
 
+  it('sends the amounts the runtime delivers as decimal strings', async () => {
+    const context = createMockContext();
+    vi.mocked(context.data.listDocuments).mockResolvedValue({
+      items: [createMockDocument() as Document],
+      total: 1,
+      page: 1,
+      limit: 50,
+      hasMore: false,
+    });
+    mockFetch
+      .mockResolvedValueOnce(jsonResponse([]))
+      .mockResolvedValueOnce(jsonResponse([{ countryUid: 1, name: 'Germany', countryCode: 'DE' }]))
+      .mockResolvedValueOnce(jsonResponse({ companyUid: 99 }))
+      .mockResolvedValueOnce(jsonResponse({ totalCount: 0, maxPages: 1, records: [] }))
+      .mockResolvedValueOnce(jsonResponse({ documentUid: 500 }));
+
+    await syncInvoices({} as never, context);
+
+    const upload = mockFetch.mock.calls.find(
+      ([url, init]) => String(url).endsWith('/documents') && (init as RequestInit).method === 'POST'
+    );
+    const body = JSON.parse((upload?.[1] as RequestInit).body as string);
+    expect(body).toMatchObject({ netAmount: '100.00', grossAmount: '119.00', taxRates: [19] });
+    expect(body.lineItems).toEqual([
+      { description: 'Consulting', quantity: 2, unit_net_price: 50, tax_percentage: 19, total_gross: 119 },
+    ]);
+  });
+
   it('updates an existing document when mapping exists', async () => {
     const context = createMockContext();
     const doc = createMockDocument();

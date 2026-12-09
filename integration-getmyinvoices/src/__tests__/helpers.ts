@@ -43,6 +43,11 @@ export function createMockContext(
       create: vi.fn().mockResolvedValue({ paymentId: 'payment-1', duplicate: false, status: 'MATCHED' }),
     },
 
+    bank: {
+      listAccounts: vi.fn().mockResolvedValue({ items: [] }),
+      listTransactions: vi.fn().mockResolvedValue({ items: [], page: 1, limit: 20, hasMore: false }),
+    },
+
     credentials: {
       getAccessToken: vi.fn().mockResolvedValue('oauth-token'),
       getApiKey: vi.fn().mockResolvedValue('test-api-key-123'),
@@ -54,6 +59,8 @@ export function createMockContext(
       get: vi.fn().mockResolvedValue(null),
       findByExternal: vi.fn().mockResolvedValue(null),
       upsert: vi.fn().mockResolvedValue(undefined),
+      list: vi.fn().mockResolvedValue([]),
+      delete: vi.fn().mockResolvedValue(false),
     },
 
     state: {
@@ -86,9 +93,9 @@ export function createMockDocument(overrides: Record<string, unknown> = {}) {
     invoiceId: 'INV-001',
     invoiceDate: '2025-01-15',
     dueDate: '2025-02-15',
-    netAmount: 100,
-    taxAmount: 19,
-    totalAmount: 119,
+    netAmount: '100.00',
+    taxAmount: '19.00',
+    totalAmount: '119.00',
     currency: { code: 'EUR', symbol: '\u20ac' },
     accountingType: 'PAYABLE' as const,
     documentStatus: 'ISSUED' as const,
@@ -118,10 +125,10 @@ export function createMockDocument(overrides: Record<string, unknown> = {}) {
         id: 'li-1',
         name: 'Consulting',
         quantity: 2,
-        unitAmount: 50,
-        netAmount: 100,
-        taxAmount: 19,
-        totalAmount: 119,
+        unitAmount: '50.00',
+        netAmount: '100.00',
+        taxAmount: '19.00',
+        totalAmount: '119.00',
       },
     ],
     taxItems: [
@@ -129,8 +136,8 @@ export function createMockDocument(overrides: Record<string, unknown> = {}) {
         id: 'tax-1',
         name: 'VAT 19%',
         taxPercentage: 19,
-        netAmount: 100,
-        taxAmount: 19,
+        netAmount: '100.00',
+        taxAmount: '19.00',
       },
     ],
     ...overrides,
